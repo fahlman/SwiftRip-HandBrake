@@ -210,7 +210,6 @@ jobs:
       matrix:
         arch:
           - arm64
-          - x86_64
     steps:
       - name: Checkout SwiftRip source tag
         uses: actions/checkout@v6
@@ -243,7 +242,6 @@ jobs:
         shell: bash
         run: |
           echo "$HOME/mac-toolchain/bin" >> "$GITHUB_PATH"
-          rustup target add x86_64-apple-darwin
           xcodebuild -downloadComponent MetalToolchain
 
       - name: Build toolchain

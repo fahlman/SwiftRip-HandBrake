@@ -20,8 +20,8 @@ pins the exact SwiftRip HandBrake tag and commit that the app release should use
    @executable_path/../Frameworks/libdvdcss.2.dylib
    ```
 
-4. The workflow builds `HandBrakeCLI` for `arm64` and `x86_64`.
-5. The workflow publishes those artifacts as a release on this fork.
+4. The workflow builds `HandBrakeCLI` for `arm64` (Apple silicon) only.
+5. The workflow publishes that artifact as a release on this fork.
 
 To ship a candidate in SwiftRip, update `SwiftRip-Tools` deliberately:
 
