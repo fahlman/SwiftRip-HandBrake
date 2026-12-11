@@ -113,6 +113,16 @@ jobs:
             echo "SwiftRip release does not exist yet: ${swiftrip_tag}"
           fi
 
+          # Rebuilds replace the whole release, and this workflow now builds only
+          # arm64. Refuse before anything is built or deleted so published Intel
+          # downloads are never lost.
+          if [[ "$release_exists" == "true" && "$rebuild_existing_release" == "true" ]]; then
+            if gh release view "$swiftrip_tag" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[].name" | grep -q "x86_64"; then
+              echo "Release ${swiftrip_tag} has Intel assets; rebuilding would delete them." >&2
+              exit 1
+            fi
+          fi
+
           if [[ "$release_exists" == "true" && "$rebuild_existing_release" != "true" ]]; then
             should_build=false
           else
