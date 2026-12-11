@@ -56,7 +56,7 @@ Swift language-mode requirements do not apply.
 - SwiftRip's CLI build uses `../SwiftRipTools/Scripts/build-handbrakecli.zsh`
   in the sibling tools repository with `--disable-xcode`; that build, not the GUI
   project's setting, determines the CLI's target. SwiftRip's minimum is macOS
-  27.0; fahlman/SwiftRip-Tools#10 (open on 2026-12-10) sets it explicitly there.
+  27.0, which that script sets explicitly (fahlman/SwiftRip-Tools#10).
 
 Preserve these upstream and consumer contracts during documentation work.
 Follow the shared latest-stable policy where applicable; toolchain or deployment
