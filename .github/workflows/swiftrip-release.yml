@@ -113,6 +113,21 @@ jobs:
             echo "SwiftRip release does not exist yet: ${swiftrip_tag}"
           fi
 
+          # Rebuilds replace the whole release, and this workflow now builds only
+          # arm64. Refuse before anything is built or deleted so published Intel
+          # downloads are never lost.
+          if [[ "$release_exists" == "true" && "$rebuild_existing_release" == "true" ]]; then
+            # Fetch first: a failed lookup must refuse, not look like "no Intel files".
+            if ! asset_names="$(gh release view "$swiftrip_tag" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[].name")"; then
+              echo "Could not list assets of release ${swiftrip_tag}; refusing to rebuild." >&2
+              exit 1
+            fi
+            if grep -q "x86_64" <<<"$asset_names"; then
+              echo "Release ${swiftrip_tag} has Intel assets; rebuilding would delete them." >&2
+              exit 1
+            fi
+          fi
+
           if [[ "$release_exists" == "true" && "$rebuild_existing_release" != "true" ]]; then
             should_build=false
           else
@@ -210,7 +225,6 @@ jobs:
       matrix:
         arch:
           - arm64
-          - x86_64
     steps:
       - name: Checkout SwiftRip source tag
         uses: actions/checkout@v6
@@ -243,7 +257,6 @@ jobs:
         shell: bash
         run: |
           echo "$HOME/mac-toolchain/bin" >> "$GITHUB_PATH"
-          rustup target add x86_64-apple-darwin
           xcodebuild -downloadComponent MetalToolchain
 
       - name: Build toolchain
