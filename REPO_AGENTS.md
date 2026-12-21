@@ -72,16 +72,26 @@ not been tested, so start neither.
 SwiftRip-Tools' `Upstream Updates` workflow can push source tags here, but it
 publishes its releases in its own repository (fahlman/SwiftRip-Tools#22).
 
-## Verification
+## Checks
 
-- GitHub has no required status checks for this repository. The release
-  workflow publishes when it builds, so dispatching it is release work, not a
-  test.
-- Use the affected build path for a source change. SwiftRip's bundled tool is
-  Apple silicon only: Intel was retired for the SwiftRip family on 2026-09-26.
-  The workflow builds only `arm64` and refuses to rebuild a release that has
-  Intel downloads. Leave upstream HandBrake's own Intel configuration as it is.
-  Do not invent a SwiftPM or app-project test gate for this source fork.
+GitHub runs no checks on pull requests here and requires none. The release
+workflow is the only workflow, and it publishes when it builds, so dispatching it
+is release work, not a test. This fork has no test command of its own. Do not
+invent a SwiftPM or app-project test gate for it.
+
+| Change | Checks |
+| --- | --- |
+| Guide files, `SWIFTRIP.md` | `git diff --check`. Compare each changed fact with the file, setting, or run it describes. |
+| `.github/dependabot.yml` | The same. Its effect shows only in Dependabot's next pull requests. |
+| `.github/workflows/swiftrip-release.yml` | `git diff --check`, parse the file as YAML, and `bash -n` each changed script. Run changed script logic against stand-ins for `gh`, the remote, and the build tools, never the real ones. None of this proves a whole run, so say on the pull request what stays unproven. |
+| An action's version in that workflow | Read the action's release notes for changes to the inputs used here and to the runner it needs. |
+| Source on a `swiftrip-<version>` branch, including the libdvdcss patch | One HandBrakeCLI build of that commit with SwiftRip-Tools' `Scripts/build-handbrakecli.zsh`, pointed at it by the script's `SWIFTRIP_HANDBRAKE_*` settings. The script itself checks the libdvdcss path and the linked libraries. |
+| A new upstream version | Compare the fork's tag with the upstream tag: only the libdvdcss patch, the removed workflows, and any guide files may differ. Then the same one build. |
+
+SwiftRip's bundled tool is Apple silicon only: Intel was retired for the SwiftRip
+family on 2026-09-26. The release workflow builds only `arm64` and refuses to
+rebuild a release that has Intel downloads. Leave upstream HandBrake's own Intel
+configuration as it is.
 
 ## Toolchain and platforms
 
