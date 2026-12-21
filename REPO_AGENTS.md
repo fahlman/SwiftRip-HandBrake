@@ -10,10 +10,16 @@ used to build SwiftRip's bundled HandBrakeCLI, not the SwiftRip application.
   `SWIFTRIP.md`, which describes the release flow. Change those here.
 - SwiftRip fork source changes go into `swiftrip-1.11.2`, the line
   SwiftRip-Tools pins. That branch has its own copy of these guide files.
-- The release workflow runs daily and on manual dispatch. For each new upstream
-  release it creates a `swiftrip-<version>` branch and tag from the upstream tag,
-  applying only the libdvdcss path change and removing the workflows, so the
-  guide files do not carry over to a new branch by themselves.
+  `swiftrip-1.12.0` holds an unpinned candidate and has no guide files.
+- The release workflow is turned off; see Publishing. When it is on, it runs
+  daily and on manual dispatch, and releases an upstream version from the source
+  tag `swiftrip-handbrake-<version>`:
+  - If that tag is missing, it creates a `swiftrip-<version>` branch from the
+    upstream tag, applies only the libdvdcss path change, removes the workflows,
+    and tags the result. The guide files do not carry over to a new branch by
+    themselves.
+  - If the tag already exists, as when SwiftRip-Tools pushed it, it builds from
+    that tag and creates or patches no branch.
 - Keep published source tags immutable.
 
 ## Upstream and integration boundaries
@@ -34,6 +40,38 @@ used to build SwiftRip's bundled HandBrakeCLI, not the SwiftRip application.
   Releases published by this fork's workflow are candidates that SwiftRip does
   not consume automatically.
 
+## Publishing
+
+**The release workflow is off.** Ryan had it turned off on 2026-12-21, and turning
+it back on is his decision. Publishing by hand needs his approval, like any
+release.
+
+`.github/workflows/swiftrip-release.yml` is the only path in this repository that
+publishes. When it is on, it creates a public GitHub release, with no approval
+step, from any of these:
+
+- its daily schedule, when upstream has a stable release this fork lacks. It
+  published 1.12.0 this way on 2026-12-21, before it was turned off;
+- a manual dispatch, which can also replace an existing release;
+- a rerun of an earlier run, which uses the workflow file from that run.
+
+The switch is the workflow's enabled state on GitHub, a repository setting:
+
+- Read it: `gh api repos/fahlman/SwiftRip-HandBrake/actions/workflows/swiftrip-release.yml --jq .state`.
+  Off is `disabled_manually`; on is `active`. Read it when it matters, rather
+  than relying on this note.
+- Turn it off: `gh workflow disable swiftrip-release.yml --repo fahlman/SwiftRip-HandBrake`.
+  First check for queued and running runs. Turning it off does not stop them, and
+  a run's `keepalive` job turns the workflow back on.
+- Turn it on: the same command with `enable`. The next scheduled run then
+  publishes the newest upstream release if this fork lacks it.
+
+Whether GitHub refuses a manual dispatch or a rerun while the workflow is off has
+not been tested, so start neither.
+
+SwiftRip-Tools' `Upstream Updates` workflow can push source tags here, but it
+publishes its releases in its own repository (fahlman/SwiftRip-Tools#22).
+
 ## Verification
 
 - GitHub has no required status checks for this repository. The release
@@ -47,15 +85,15 @@ used to build SwiftRip's bundled HandBrakeCLI, not the SwiftRip application.
 
 ## Toolchain and platforms
 
-Configuration inspected on 2026-12-12; this is an upstream C/C++/Objective-C
+Configuration inspected on 2026-12-21; this is an upstream C/C++/Objective-C
 build with its existing support tools, not a Swift package. Swift compiler and
 Swift language-mode requirements do not apply.
 
-- Selected local tools, observed 2026-12-10: Xcode 27.2 (`27B52`), Apple Clang
-  21.0.0 (`clang-2100.4.1.1`), macOS SDK 27.2. These are not upstream pins.
+- Selected local tools, observed 2026-12-21: Xcode 27.3 (`27C47`), Apple Clang
+  21.0.0 (`clang-2100.5.3.3`), macOS SDK 27.3. These are not upstream pins.
 - Release workflow: builds on the `macos-26` GitHub runner with its default
-  Xcode, and passes no minimum macOS. Its candidates therefore do not follow
-  SwiftRip's minimum of macOS 27.0.
+  Xcode, 26.6 for the 1.12.0 candidate, and passes no minimum macOS. Its
+  candidates therefore do not follow SwiftRip's minimum of macOS 27.0.
 - SDK: the macOS project selects `macosx` without an exact SDK version.
 - Deployment settings vary by build path: `macosx/HandBrake.xcodeproj/project.pbxproj`
   contains macOS 10.13 settings; `macosx/xcconfig/base/os.osx1013.xcconfig`
@@ -63,6 +101,32 @@ Swift language-mode requirements do not apply.
 - SwiftRip's CLI build uses `Scripts/build-handbrakecli.zsh` in the
   SwiftRip-Tools repository with `--disable-xcode`; that script sets the macOS
   27.0 minimum explicitly (fahlman/SwiftRip-Tools#10).
+
+Where the tools are, and how to recover them:
+
+- Xcode: `/Applications/Xcode.app`, from the Mac App Store. The build also needs
+  Apple's Metal toolchain, a separate download that macOS stores: check it with
+  `xcrun metal --version`, restore it with
+  `xcodebuild -downloadComponent MetalToolchain`.
+- Python 3: `/usr/bin/python3`, which runs the copy inside the selected Xcode
+  (3.9.6 on 2026-12-21). `configure` and `scripts/mac-toolchain-build` need it.
+  Check it with `python3 --version`. If that fails, restore Xcode and select it
+  with `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`.
+- setuptools: `scripts/mac-toolchain-build` installs Meson with Python's
+  setuptools. Xcode's Python includes it (58.0.4). Check it with
+  `python3 -c 'import setuptools'`, and add it to a Python that lacks it with
+  `python3 -m pip install setuptools`.
+- HandBrake's other build tools (Autoconf, Automake, CMake, Meson, NASM, Ninja,
+  pkg-config): not installed on this Mac on 2026-12-21. With Python 3 and
+  setuptools working, `scripts/mac-toolchain-build <folder>` downloads and builds
+  them into that folder; put its `bin` on `PATH`. This has not been tried on this
+  Mac.
+- Cargo and cargo-c: not installed. `configure` needs them only for libdovi,
+  which SwiftRip's builds disable.
+- `gh`: `/opt/local/bin/gh`, from MacPorts (`sudo port install gh`).
+- The release workflow uses GitHub's runner instead of this Mac's tools. It
+  selects Python 3.13.7, and when its saved toolchain is missing it installs
+  setuptools and runs `scripts/mac-toolchain-build`.
 
 Preserve these upstream and consumer contracts during documentation work.
 Follow the shared latest-stable policy where applicable; toolchain or deployment

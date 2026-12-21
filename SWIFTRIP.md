@@ -7,6 +7,9 @@ artifacts when upstream HandBrake publishes a new stable release. SwiftRip itsel
 does not float to those artifacts automatically. The `SwiftRip-Tools` repository
 pins the exact SwiftRip HandBrake tag and commit that the app release should use.
 
+The release workflow has been turned off since 2026-12-21, so nothing is published
+automatically. `REPO_AGENTS.md` records the switch.
+
 ## Release Flow
 
 1. The `SwiftRip HandBrake Release` workflow checks the latest stable upstream
