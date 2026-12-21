@@ -12,11 +12,14 @@ used to build SwiftRip's bundled HandBrakeCLI, not the SwiftRip application.
   SwiftRip-Tools pins. That branch has its own copy of these guide files.
   `swiftrip-1.12.0` holds an unpinned candidate and has no guide files.
 - The release workflow is turned off; see Publishing. When it is on, it runs
-  daily and on manual dispatch. For each new upstream release it creates a
-  `swiftrip-<version>` branch from the upstream tag, applies only the libdvdcss
-  path change, removes the workflows, and tags the result
-  `swiftrip-handbrake-<version>`. The guide files do not carry over to a new
-  branch by themselves.
+  daily and on manual dispatch, and releases an upstream version from the source
+  tag `swiftrip-handbrake-<version>`:
+  - If that tag is missing, it creates a `swiftrip-<version>` branch from the
+    upstream tag, applies only the libdvdcss path change, removes the workflows,
+    and tags the result. The guide files do not carry over to a new branch by
+    themselves.
+  - If the tag already exists, as when SwiftRip-Tools pushed it, it builds from
+    that tag and creates or patches no branch.
 - Keep published source tags immutable.
 
 ## Upstream and integration boundaries
@@ -101,14 +104,29 @@ Swift language-mode requirements do not apply.
 
 Where the tools are, and how to recover them:
 
-- Xcode: `/Applications/Xcode.app`, from the Mac App Store.
-- `gh`: `/opt/local/bin/gh`, from MacPorts (`sudo port install gh`).
+- Xcode: `/Applications/Xcode.app`, from the Mac App Store. The build also needs
+  Apple's Metal toolchain, a separate download that macOS stores: check it with
+  `xcrun metal --version`, restore it with
+  `xcodebuild -downloadComponent MetalToolchain`.
+- Python 3: `/usr/bin/python3`, which runs the copy inside the selected Xcode
+  (3.9.6 on 2026-12-21). `configure` and `scripts/mac-toolchain-build` need it.
+  Check it with `python3 --version`. If that fails, restore Xcode and select it
+  with `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`.
+- setuptools: `scripts/mac-toolchain-build` installs Meson with Python's
+  setuptools. Xcode's Python includes it (58.0.4). Check it with
+  `python3 -c 'import setuptools'`, and add it to a Python that lacks it with
+  `python3 -m pip install setuptools`.
 - HandBrake's other build tools (Autoconf, Automake, CMake, Meson, NASM, Ninja,
-  pkg-config): not installed on this Mac on 2026-12-21.
-  `scripts/mac-toolchain-build <folder>` downloads and builds them into that
-  folder; put its `bin` on `PATH`. The release workflow does the same, and adds
-  cargo-c with `cargo install cargo-c`. `configure` needs Cargo and cargo-c only
-  for libdovi, which SwiftRip's builds disable.
+  pkg-config): not installed on this Mac on 2026-12-21. With Python 3 and
+  setuptools working, `scripts/mac-toolchain-build <folder>` downloads and builds
+  them into that folder; put its `bin` on `PATH`. This has not been tried on this
+  Mac.
+- Cargo and cargo-c: not installed. `configure` needs them only for libdovi,
+  which SwiftRip's builds disable.
+- `gh`: `/opt/local/bin/gh`, from MacPorts (`sudo port install gh`).
+- The release workflow uses GitHub's runner instead of this Mac's tools. It
+  selects Python 3.13.7, and when its saved toolchain is missing it installs
+  setuptools and runs `scripts/mac-toolchain-build`.
 
 Preserve these upstream and consumer contracts during documentation work.
 Follow the shared latest-stable policy where applicable; toolchain or deployment
