@@ -11,9 +11,10 @@ used to build SwiftRip's bundled HandBrakeCLI, not the SwiftRip application.
 - SwiftRip fork source changes go into `swiftrip-1.11.2`, the line
   SwiftRip-Tools pins. That branch has its own copy of these guide files.
   `swiftrip-1.12.0` holds an unpinned candidate and has no guide files.
-- The release workflow runs daily and on manual dispatch. For each new upstream
-  release it creates a `swiftrip-<version>` branch from the upstream tag, applies
-  only the libdvdcss path change, removes the workflows, and tags the result
+- The release workflow is turned off; see Publishing. When it is on, it runs
+  daily and on manual dispatch. For each new upstream release it creates a
+  `swiftrip-<version>` branch from the upstream tag, applies only the libdvdcss
+  path change, removes the workflows, and tags the result
   `swiftrip-handbrake-<version>`. The guide files do not carry over to a new
   branch by themselves.
 - Keep published source tags immutable.
@@ -38,22 +39,35 @@ used to build SwiftRip's bundled HandBrakeCLI, not the SwiftRip application.
 
 ## Publishing
 
+**The release workflow is off.** Ryan had it turned off on 2026-12-21, and turning
+it back on is his decision. Publishing by hand needs his approval, like any
+release.
+
 `.github/workflows/swiftrip-release.yml` is the only path in this repository that
-publishes. It creates a public GitHub release, with no approval step, from any of
-these:
+publishes. When it is on, it creates a public GitHub release, with no approval
+step, from any of these:
 
 - its daily schedule, when upstream has a stable release this fork lacks. It
-  published 1.12.0 this way on 2026-12-21;
+  published 1.12.0 this way on 2026-12-21, before it was turned off;
 - a manual dispatch, which can also replace an existing release;
 - a rerun of an earlier run, which uses the workflow file from that run.
 
-The switch is the workflow's enabled state on GitHub, and it is on. Read it with
-`gh api repos/fahlman/SwiftRip-HandBrake/actions/workflows/swiftrip-release.yml --jq .state`.
-`gh workflow disable swiftrip-release.yml --repo fahlman/SwiftRip-HandBrake` turns
-it off; that is a repository setting, so the shared settings rules apply. It does
-not stop a run already in progress, whose `keepalive` job also turns the workflow
-back on, so check for queued and running runs first. Whether GitHub refuses a
-rerun while the workflow is off has not been tested.
+The switch is the workflow's enabled state on GitHub, a repository setting:
+
+- Read it: `gh api repos/fahlman/SwiftRip-HandBrake/actions/workflows/swiftrip-release.yml --jq .state`.
+  Off is `disabled_manually`; on is `active`. Read it when it matters, rather
+  than relying on this note.
+- Turn it off: `gh workflow disable swiftrip-release.yml --repo fahlman/SwiftRip-HandBrake`.
+  First check for queued and running runs. Turning it off does not stop them, and
+  a run's `keepalive` job turns the workflow back on.
+- Turn it on: the same command with `enable`. The next scheduled run then
+  publishes the newest upstream release if this fork lacks it.
+
+Whether GitHub refuses a manual dispatch or a rerun while the workflow is off has
+not been tested, so start neither.
+
+SwiftRip-Tools' `Upstream Updates` workflow can push source tags here, but it
+publishes its releases in its own repository (fahlman/SwiftRip-Tools#22).
 
 ## Verification
 
