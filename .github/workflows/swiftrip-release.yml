@@ -24,7 +24,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  UPSTREAM_REPOSITORY: HandBrake/HandBrake
+  UPSTREAM_URL: https://github.com/HandBrake/HandBrake.git
+  ARCH: arm64
   LIBDVDREAD_PATCH: contrib/libdvdread/A03-macOS-hardened-runtime-dlopen.patch
   SWIFTRIP_LIBDVDCSS_PATH: "@executable_path/../Frameworks/libdvdcss.2.dylib"
   LEGACY_LIBDVDCSS_PATH: "/usr/local/lib/libdvdcss.2.dylib"
@@ -56,18 +57,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       upstream_tag: ${{ steps.resolve.outputs.upstream_tag }}
-      version: ${{ steps.resolve.outputs.version }}
       swiftrip_branch: ${{ steps.resolve.outputs.swiftrip_branch }}
       swiftrip_tag: ${{ steps.resolve.outputs.swiftrip_tag }}
       source_tag_exists: ${{ steps.resolve.outputs.source_tag_exists }}
       release_exists: ${{ steps.resolve.outputs.release_exists }}
       should_build: ${{ steps.resolve.outputs.should_build }}
     steps:
-      - name: Checkout fork metadata
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
       - name: Resolve target release
         id: resolve
         env:
@@ -84,7 +79,7 @@ jobs:
             upstream_tag="${requested_tag#refs/tags/}"
           else
             upstream_tag="$(
-              git ls-remote --tags --refs "https://github.com/${UPSTREAM_REPOSITORY}.git" "refs/tags/[0-9]*" |
+              git ls-remote --tags --refs "$UPSTREAM_URL" "refs/tags/[0-9]*" |
                 awk -F/ '{print $NF}' |
                 grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' |
                 sort -V |
@@ -105,21 +100,16 @@ jobs:
           swiftrip_branch="swiftrip-${upstream_tag}"
           swiftrip_tag="swiftrip-handbrake-${upstream_tag}"
 
-          if git ls-remote --exit-code --tags origin "refs/tags/${swiftrip_tag}" >/dev/null 2>&1; then
-            source_tag_exists=true
-            echo "SwiftRip tag already exists: ${swiftrip_tag}"
-          else
-            source_tag_exists=false
-            echo "SwiftRip tag does not exist yet: ${swiftrip_tag}"
-          fi
+          # Read each list first. A failed read stops the run; it must not look like
+          # "not there", which would start a build that cannot be published.
+          fork_tag="$(git ls-remote --tags "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" "refs/tags/${swiftrip_tag}")"
+          releases="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq ".[].tagName")"
 
-          if gh release view "$swiftrip_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            release_exists=true
-            echo "SwiftRip release already exists: ${swiftrip_tag}"
-          else
-            release_exists=false
-            echo "SwiftRip release does not exist yet: ${swiftrip_tag}"
-          fi
+          source_tag_exists=false
+          if [[ -n "$fork_tag" ]]; then source_tag_exists=true; fi
+          release_exists=false
+          if grep -Fxq "$swiftrip_tag" <<<"$releases"; then release_exists=true; fi
+          echo "${swiftrip_tag}: source tag exists: ${source_tag_exists}, release exists: ${release_exists}"
 
           # A rebuild replaces only the arm64 files. Refuse a release that also has
           # Intel files, before anything is built, so one release never mixes two
@@ -144,7 +134,6 @@ jobs:
 
           {
             echo "upstream_tag=${upstream_tag}"
-            echo "version=${upstream_tag}"
             echo "swiftrip_branch=${swiftrip_branch}"
             echo "swiftrip_tag=${swiftrip_tag}"
             echo "source_tag_exists=${source_tag_exists}"
@@ -164,24 +153,25 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create patched source branch and tag
         if: needs.discover.outputs.source_tag_exists != 'true'
+        env:
+          UPSTREAM_TAG: ${{ needs.discover.outputs.upstream_tag }}
+          SWIFTRIP_BRANCH: ${{ needs.discover.outputs.swiftrip_branch }}
+          SWIFTRIP_TAG: ${{ needs.discover.outputs.swiftrip_tag }}
         shell: bash
         run: |
           set -euo pipefail
 
-          upstream_tag="${{ needs.discover.outputs.upstream_tag }}"
-          swiftrip_branch="${{ needs.discover.outputs.swiftrip_branch }}"
-          swiftrip_tag="${{ needs.discover.outputs.swiftrip_tag }}"
-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git remote add upstream "https://github.com/${UPSTREAM_REPOSITORY}.git" || true
-          git fetch --depth 1 upstream "refs/tags/${upstream_tag}:refs/tags/${upstream_tag}"
-          git switch -C "$swiftrip_branch" "$upstream_tag"
+          # Only the release itself. The commits before it change workflow files, and
+          # GitHub can refuse such commits from this job. It already has them, because
+          # this repository is a fork, so the push needs no more than this.
+          git fetch --depth 1 "$UPSTREAM_URL" "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}"
+          git switch -C "$SWIFTRIP_BRANCH" "refs/tags/${UPSTREAM_TAG}"
 
           if [[ ! -f "$LIBDVDREAD_PATCH" ]]; then
             echo "Missing expected libdvdread patch: $LIBDVDREAD_PATCH" >&2
@@ -206,36 +196,21 @@ jobs:
             exit 1
           fi
 
-          if [[ -d .github/workflows ]]; then
-            find .github/workflows -type f \( -name "*.yml" -o -name "*.yaml" \) -delete
-          fi
-
+          # Upstream's own workflows start on every push, so they must not come along.
+          git rm -r --quiet --ignore-unmatch .github/workflows
           git add "$LIBDVDREAD_PATCH"
-          git add -A .github/workflows || true
           git commit -m "Load libdvdcss from app bundle frameworks"
-          git tag -a "$swiftrip_tag" -m "SwiftRip HandBrake ${upstream_tag}"
+          git tag -a "$SWIFTRIP_TAG" -m "SwiftRip HandBrake ${UPSTREAM_TAG}"
           # Both or neither: a branch without its tag would make every later run
           # commit again and have its branch push refused.
-          git push --atomic origin "HEAD:refs/heads/${swiftrip_branch}" "refs/tags/${swiftrip_tag}"
-
-      - name: Reuse existing source tag
-        if: needs.discover.outputs.source_tag_exists == 'true'
-        shell: bash
-        run: |
-          echo "Using existing source tag: ${{ needs.discover.outputs.swiftrip_tag }}"
+          git push --atomic origin "HEAD:refs/heads/${SWIFTRIP_BRANCH}" "refs/tags/${SWIFTRIP_TAG}"
 
   build:
-    name: Build HandBrakeCLI ${{ matrix.arch }}
+    name: Build HandBrakeCLI
     runs-on: xcode-27
     needs:
       - discover
       - ensure-source
-    if: needs.discover.outputs.should_build == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        arch:
-          - arm64
     steps:
       - name: Checkout SwiftRip source tag
         uses: actions/checkout@v7
@@ -288,10 +263,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          arch="${{ matrix.arch }}"
-          build_dir="build/swiftrip-${arch}"
-          prefix_dir="build/swiftrip-${arch}-prefix"
-          artifact_dir="artifacts/macos-${arch}"
+          build_dir="build/swiftrip-${ARCH}"
+          prefix_dir="build/swiftrip-${ARCH}-prefix"
+          artifact_dir="artifacts/macos-${ARCH}"
 
           env -u CPATH \
             -u LIBRARY_PATH \
@@ -313,7 +287,7 @@ jobs:
               --disable-ffmpeg-aac \
               --disable-ffmpeg-prores \
               --disable-libdovi \
-              --arch "$arch" \
+              --arch "$ARCH" \
               --minver "$MINIMUM_MACOS" \
               --build "$build_dir" \
               --prefix "$prefix_dir" \
@@ -351,16 +325,16 @@ jobs:
             exit 1
           fi
 
-          tar -C "$artifact_dir" -czf "HandBrakeCLI-macos-${arch}.tar.gz" HandBrakeCLI
-          shasum -a 256 "HandBrakeCLI-macos-${arch}.tar.gz" > "HandBrakeCLI-macos-${arch}.tar.gz.sha256"
+          tar -C "$artifact_dir" -czf "HandBrakeCLI-macos-${ARCH}.tar.gz" HandBrakeCLI
+          shasum -a 256 "HandBrakeCLI-macos-${ARCH}.tar.gz" > "HandBrakeCLI-macos-${ARCH}.tar.gz.sha256"
 
       - name: Upload HandBrakeCLI artifact
         uses: actions/upload-artifact@v7
         with:
-          name: HandBrakeCLI-macos-${{ matrix.arch }}
+          name: HandBrakeCLI-macos-${{ env.ARCH }}
           path: |
-            HandBrakeCLI-macos-${{ matrix.arch }}.tar.gz
-            HandBrakeCLI-macos-${{ matrix.arch }}.tar.gz.sha256
+            HandBrakeCLI-macos-${{ env.ARCH }}.tar.gz
+            HandBrakeCLI-macos-${{ env.ARCH }}.tar.gz.sha256
 
   release:
     name: Publish SwiftRip HandBrake release
@@ -368,7 +342,6 @@ jobs:
     needs:
       - discover
       - build
-    if: needs.discover.outputs.should_build == 'true'
     permissions:
       contents: write
     steps:
@@ -380,17 +353,16 @@ jobs:
 
       - name: Publish release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_TAG: ${{ needs.discover.outputs.upstream_tag }}
+          SWIFTRIP_TAG: ${{ needs.discover.outputs.swiftrip_tag }}
+          RELEASE_EXISTS: ${{ needs.discover.outputs.release_exists }}
         shell: bash
         run: |
           set -euo pipefail
 
-          version="${{ needs.discover.outputs.version }}"
-          swiftrip_tag="${{ needs.discover.outputs.swiftrip_tag }}"
-          release_exists="${{ needs.discover.outputs.release_exists }}"
-
           cat > release-notes.md <<NOTES
-          SwiftRip-patched HandBrakeCLI build for upstream HandBrake ${version}.
+          SwiftRip-patched HandBrakeCLI build for upstream HandBrake ${UPSTREAM_TAG}.
 
           This release is a candidate artifact for SwiftRip. SwiftRip does not
           consume it automatically; SwiftRip-Tools must be updated to pin this
@@ -404,15 +376,15 @@ jobs:
 
           # Replace files in place. Deleting the release first would lose it if
           # creating the new one then failed.
-          if [[ "$release_exists" == "true" ]]; then
-            gh release upload "$swiftrip_tag" release-assets/* \
+          if [[ "$RELEASE_EXISTS" == "true" ]]; then
+            gh release upload "$SWIFTRIP_TAG" release-assets/* \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
-            gh release edit "$swiftrip_tag" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
+            gh release edit "$SWIFTRIP_TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
           else
-            gh release create "$swiftrip_tag" \
+            gh release create "$SWIFTRIP_TAG" \
               --repo "$GITHUB_REPOSITORY" \
-              --title "SwiftRip HandBrake ${version}" \
+              --title "SwiftRip HandBrake ${UPSTREAM_TAG}" \
               --notes-file release-notes.md \
               release-assets/*
           fi
