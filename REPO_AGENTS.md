@@ -79,14 +79,30 @@ workflow is the only workflow, and it publishes when it builds, so dispatching i
 is release work, not a test. This fork has no test command of its own. Do not
 invent a SwiftPM or app-project test gate for it.
 
+The **whitespace check** below is `git diff --check <base>...<head>` over the pull
+request's committed range. Without a range it compares only uncommitted edits, so
+on a clean checkout it checks nothing. Record the range with the result.
+
 | Change | Checks |
 | --- | --- |
-| Guide files, `SWIFTRIP.md` | `git diff --check`. Compare each changed fact with the file, setting, or run it describes. |
+| Guide files, `SWIFTRIP.md` | The whitespace check. Compare each changed fact with the file, setting, or run it describes. |
 | `.github/dependabot.yml` | The same. Its effect shows only in Dependabot's next pull requests. |
-| `.github/workflows/swiftrip-release.yml` | `git diff --check`, parse the file as YAML, and `bash -n` each changed script. Run changed script logic against stand-ins for `gh`, the remote, and the build tools, never the real ones. None of this proves a whole run, so say on the pull request what stays unproven. |
+| `.github/workflows/swiftrip-release.yml` | The whitespace check, parse the file as YAML, and `bash -n` each changed script. Run changed script logic against stand-ins for `gh`, the remote, and the build tools, never the real ones. None of this proves a whole run, so say on the pull request what stays unproven. |
 | An action's version in that workflow | Read the action's release notes for changes to the inputs used here and to the runner it needs. |
-| Source on a `swiftrip-<version>` branch, including the libdvdcss patch | One HandBrakeCLI build of that commit with SwiftRip-Tools' `Scripts/build-handbrakecli.zsh`, pointed at it by the script's `SWIFTRIP_HANDBRAKE_*` settings. The script itself checks the libdvdcss path and the linked libraries. |
+| Source on a `swiftrip-<version>` branch, including the libdvdcss patch | One HandBrakeCLI build of that commit with SwiftRip-Tools' `Scripts/build-handbrakecli.zsh`, set up as below. The script itself checks the libdvdcss path and the linked libraries. |
 | A new upstream version | Compare the fork's tag with the upstream tag: only the libdvdcss patch, the removed workflows, and any guide files may differ. Then the same one build. |
+
+To build a commit SwiftRip-Tools does not pin, set these for its script:
+
+- `SWIFTRIP_HANDBRAKE_SWIFTRIP_TAG`: the pushed branch or tag that holds the
+  commit. The script clones this name, so a commit alone would leave the pinned
+  tag selected. A branch is enough; do not make a tag for a check.
+- `SWIFTRIP_HANDBRAKE_SWIFTRIP_COMMIT`: that branch's or tag's exact full commit.
+  The script stops if the clone is at any other commit.
+- `SWIFTRIP_HANDBRAKE_VERSION`: only for a HandBrake version other than the pinned
+  one.
+- `SWIFTRIP_BUILD_TOOL_PATH`: only for build tools in a folder of their own; see
+  "Where the tools are" below.
 
 SwiftRip's bundled tool is Apple silicon only: Intel was retired for the SwiftRip
 family on 2026-09-26. The release workflow builds only `arm64` and refuses to
@@ -129,7 +145,10 @@ Where the tools are, and how to recover them:
 - HandBrake's other build tools (Autoconf, Automake, CMake, Meson, NASM, Ninja,
   pkg-config): not installed on this Mac on 2026-12-21. With Python 3 and
   setuptools working, `scripts/mac-toolchain-build <folder>` downloads and builds
-  them into that folder; put its `bin` on `PATH`. This has not been tried on this
+  them into that folder; put its `bin` on `PATH`. SwiftRip-Tools' build script
+  sets its own `PATH`, so give it the folder as
+  `SWIFTRIP_BUILD_TOOL_PATH=<folder>/bin:/usr/bin:/bin:/usr/sbin:/sbin`, which
+  replaces the script's whole search path. None of this has been tried on this
   Mac.
 - Cargo and cargo-c: not installed. `configure` needs them only for libdovi,
   which SwiftRip's builds disable.
