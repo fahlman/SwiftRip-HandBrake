@@ -83,8 +83,14 @@ publishes its releases in its own repository (fahlman/SwiftRip-Tools#22).
 
 GitHub runs no checks on pull requests here and requires none. The release
 workflow is the only workflow, and it publishes when it builds, so dispatching it
-is release work, not a test. This fork has no test command of its own. Do not
-invent a SwiftPM or app-project test gate for it.
+is release work, not a test. Do not invent a SwiftPM or app-project test gate for
+this fork. It has one test of its own, which publishes nothing. It checks the syntax
+of every script in that workflow, and runs the five that make decisions against
+local stand-ins:
+
+```sh
+swift -swift-version 6 scripts/test-release-workflow.swift
+```
 
 The **whitespace check** below is `git diff --check <base>...<head>` over the pull
 request's committed range. Without a range it compares only uncommitted edits, so
@@ -94,7 +100,8 @@ on a clean checkout it checks nothing. Record the range with the result.
 | --- | --- |
 | Guide files, `SWIFTRIP.md` | The whitespace check. Compare each changed fact with the file, setting, or run it describes. |
 | `.github/dependabot.yml` | The same. It has no effect while Dependabot is off; see Publishing. |
-| `.github/workflows/swiftrip-release.yml` | The whitespace check, parse the file as YAML, and `bash -n` each changed script. Run changed script logic against stand-ins for `gh`, the remote, and the build tools, never the real ones. None of this proves a whole run, so say on the pull request what stays unproven. |
+| `.github/workflows/swiftrip-release.yml` | The whitespace check, parse the file as YAML, and run the test above, with a case added for new behavior. None of this proves a whole run, so say on the pull request what stays unproven. |
+| `scripts/test-release-workflow.swift` | The whitespace check and the test itself. |
 | An action's version in that workflow | Read the action's release notes for changes to the inputs used here and to the runner it needs. |
 | Source on a `swiftrip-<version>` branch, including the libdvdcss patch | One HandBrakeCLI build of that commit with SwiftRip-Tools' `Scripts/build-handbrakecli.zsh`, set up as below. The script itself checks the libdvdcss path and the linked libraries. |
 | A new upstream version | Compare the fork's tag with the upstream tag: only the libdvdcss patch, the removed workflows, and any guide files may differ. Then the same one build. |
@@ -120,7 +127,9 @@ configuration as it is.
 
 Configuration inspected on 2026-12-21; this is an upstream C/C++/Objective-C
 build with its existing support tools, not a Swift package. Swift compiler and
-Swift language-mode requirements do not apply.
+Swift language-mode requirements do not apply to it. The fork's one Swift file,
+`scripts/test-release-workflow.swift`, runs with the selected Xcode's compiler
+(Apple Swift 6.4.4 on 2026-12-21) in the Swift 6 language mode.
 
 - Selected local tools, observed 2026-12-21: Xcode 27.3 (`27C47`), Apple Clang
   21.0.0 (`clang-2100.5.3.3`), macOS SDK 27.3. These are not upstream pins.
