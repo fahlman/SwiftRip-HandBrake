@@ -29,8 +29,8 @@ env:
   LIBDVDREAD_PATCH: contrib/libdvdread/A03-macOS-hardened-runtime-dlopen.patch
   SWIFTRIP_LIBDVDCSS_PATH: "@executable_path/../Frameworks/libdvdcss.2.dylib"
   LEGACY_LIBDVDCSS_PATH: "/usr/local/lib/libdvdcss.2.dylib"
-  # The newest Xcode release, never a beta. SwiftRip-Tools selects the same one in
-  # Scripts/select-xcode.zsh and sets the same minimum in Scripts/lib/common.zsh.
+  # The newest Xcode release, never a beta. SwiftRip-Tools selects the same Xcode and
+  # sets the same minimum in its own scripts.
   XCODE_VERSION: "27.3"
   XCODE_BUILD: "27C47"
   MINIMUM_MACOS: "27.0"
