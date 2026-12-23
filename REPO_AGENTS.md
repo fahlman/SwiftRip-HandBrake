@@ -86,9 +86,10 @@ on a clean checkout it checks nothing. Record the range with the result.
   `.github/workflows/swiftrip-release.yml` and its test, `.github/dependabot.yml`,
   and `SWIFTRIP.md`. Change those here.
 - SwiftRip fork source changes go into `swiftrip-1.11.2`, the line
-  SwiftRip-Tools pins. That branch has its own guide files.
-  `swiftrip-1.12.0` holds an unpinned candidate and has no guide files. The guide
-  files do not carry over to a new branch by themselves.
+  SwiftRip-Tools pins. The `REPO_AGENTS.md` on that branch points to this one and
+  adds only what differs there. `swiftrip-1.12.0` holds an unpinned candidate and
+  has no guide files. The guide files do not carry over to a new branch by
+  themselves.
 - The SwiftRip-specific libdvdread patch is
   `contrib/libdvdread/A03-macOS-hardened-runtime-dlopen.patch`. On `master` it
   still has the upstream `/usr/local/lib/libdvdcss.2.dylib` path; the workflow
