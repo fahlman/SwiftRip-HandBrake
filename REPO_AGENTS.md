@@ -70,11 +70,16 @@ The switch is the workflow's enabled state on GitHub, a repository setting:
 Whether GitHub refuses a manual dispatch or a rerun while the workflow is off has
 not been tested, so start neither.
 
-Dependabot is off for this repository, so `.github/dependabot.yml` has no effect
-and nothing reports outdated GitHub actions. Ryan decided on 2026-12-21 to leave
-it off. Before the next release, check by hand: compare each action the workflow
-uses with its newest release, for example
+Dependabot version updates are off for this repository, as GitHub leaves them in a
+fork, so nothing reports that an action is merely outdated. Ryan decided on
+2026-12-21 to leave them off. Before the next release, check by hand: compare each
+action the workflow uses with its newest release, for example
 `gh api repos/actions/checkout/releases/latest --jq .tag_name`.
+
+Dependabot alerts and security updates are separate settings, and both are on. So
+Dependabot can still open a pull request for an action with a known vulnerability,
+with the label that `.github/dependabot.yml` sets. The rest of that file is for
+version updates.
 
 SwiftRip-Tools' `Upstream Updates` workflow can push source tags here, but it
 publishes its releases in its own repository (fahlman/SwiftRip-Tools#22).
@@ -99,7 +104,7 @@ on a clean checkout it checks nothing. Record the range with the result.
 | Change | Checks |
 | --- | --- |
 | Guide files, `SWIFTRIP.md` | The whitespace check. Compare each changed fact with the file, setting, or run it describes. |
-| `.github/dependabot.yml` | The same. It has no effect while Dependabot is off; see Publishing. |
+| `.github/dependabot.yml` | The same. Only its label is in use while version updates are off; see Publishing. |
 | `.github/workflows/swiftrip-release.yml` | The whitespace check, parse the file as YAML, and run the test above, with a case added for new behavior. None of this proves a whole run, so say on the pull request what stays unproven. |
 | `scripts/test-release-workflow.swift` | The whitespace check and the test itself. |
 | An action's version in that workflow | Read the action's release notes for changes to the inputs used here and to the runner it needs. |
