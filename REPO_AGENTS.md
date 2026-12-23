@@ -118,9 +118,12 @@ Swift language-mode requirements do not apply.
 
 - Selected local tools, observed 2026-12-21: Xcode 27.3 (`27C47`), Apple Clang
   21.0.0 (`clang-2100.5.3.3`), macOS SDK 27.3. These are not upstream pins.
-- Release workflow: builds on the `macos-26` GitHub runner with its default
-  Xcode, 26.6 for the 1.12.0 candidate, and passes no minimum macOS. Its
-  candidates therefore do not follow SwiftRip's minimum of macOS 27.0.
+- Release workflow: builds on GitHub's `xcode-27` runner with Xcode 27.3
+  (`27C47`) and a macOS 27.0 minimum. All three are set in the workflow file,
+  which stops if that Xcode is missing or the built tool has another minimum.
+  This setup has not run yet. The published 1.12.0 candidate came before it: it
+  was built with Xcode 26.6 and no set minimum, so it does not follow SwiftRip's
+  minimum of macOS 27.0.
 - SDK: the macOS project selects `macosx` without an exact SDK version.
 - Deployment settings vary by build path: `macosx/HandBrake.xcodeproj/project.pbxproj`
   contains macOS 10.13 settings; `macosx/xcconfig/base/os.osx1013.xcconfig`

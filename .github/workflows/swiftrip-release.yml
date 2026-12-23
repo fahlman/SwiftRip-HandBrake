@@ -28,6 +28,11 @@ env:
   LIBDVDREAD_PATCH: contrib/libdvdread/A03-macOS-hardened-runtime-dlopen.patch
   SWIFTRIP_LIBDVDCSS_PATH: "@executable_path/../Frameworks/libdvdcss.2.dylib"
   LEGACY_LIBDVDCSS_PATH: "/usr/local/lib/libdvdcss.2.dylib"
+  # The newest Xcode release, never a beta. SwiftRip-Tools selects the same one in
+  # Scripts/select-xcode.zsh and sets the same minimum in Scripts/lib/common.zsh.
+  XCODE_VERSION: "27.3"
+  XCODE_BUILD: "27C47"
+  MINIMUM_MACOS: "27.0"
 
 jobs:
   keepalive:
@@ -221,7 +226,7 @@ jobs:
 
   build:
     name: Build HandBrakeCLI ${{ matrix.arch }}
-    runs-on: macos-26
+    runs-on: xcode-27
     needs:
       - discover
       - ensure-source
@@ -243,12 +248,27 @@ jobs:
         with:
           python-version: "3.13.7"
 
+      - name: Select Xcode
+        # The runner's default can be older than the newest release.
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          developer_dir="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          found="$(DEVELOPER_DIR="$developer_dir" xcodebuild -version)"
+          echo "$found"
+          if [[ "$found" != "Xcode ${XCODE_VERSION}"$'\n'"Build version ${XCODE_BUILD}" ]]; then
+            echo "Expected Xcode ${XCODE_VERSION} (${XCODE_BUILD}) at ${developer_dir}." >&2
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=${developer_dir}" >> "$GITHUB_ENV"
+
       - name: Toolchain cache
         id: mac-toolchain
         uses: actions/cache@v5
         with:
           path: ~/mac-toolchain
-          key: ${{ runner.os }}-${{ runner.arch }}-toolchain-${{ hashFiles('scripts/mac-toolchain-build') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-xcode-${{ env.XCODE_BUILD }}-toolchain-${{ hashFiles('scripts/mac-toolchain-build') }}
 
       - name: Set up build environment
         shell: bash
@@ -282,6 +302,7 @@ jobs:
             -u CPPFLAGS \
             -u CXXFLAGS \
             -u LDFLAGS \
+            MACOSX_DEPLOYMENT_TARGET="$MINIMUM_MACOS" \
             PKG_CONFIG_LIBDIR="${build_dir}/contrib/lib/pkgconfig" \
             ./configure \
               --force \
@@ -293,6 +314,7 @@ jobs:
               --disable-ffmpeg-prores \
               --disable-libdovi \
               --arch "$arch" \
+              --minver "$MINIMUM_MACOS" \
               --build "$build_dir" \
               --prefix "$prefix_dir" \
               --launch \
@@ -320,6 +342,12 @@ jobs:
 
           if grep -aFq "$LEGACY_LIBDVDCSS_PATH" "${artifact_dir}/HandBrakeCLI"; then
             echo "HandBrakeCLI still contains the legacy libdvdcss path." >&2
+            exit 1
+          fi
+
+          minimum="$(vtool -show-build "${artifact_dir}/HandBrakeCLI" | awk '$1 == "minos" { print $2 }')"
+          if [[ "$minimum" != "$MINIMUM_MACOS" ]]; then
+            echo "HandBrakeCLI requires macOS ${minimum:-unknown}, not ${MINIMUM_MACOS}." >&2
             exit 1
           fi
 
