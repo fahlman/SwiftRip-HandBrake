@@ -52,7 +52,8 @@ step, from any of these:
 
 - its daily schedule, when upstream has a stable release this fork lacks. It
   published 1.12.0 this way on 2026-12-21, before it was turned off;
-- a manual dispatch, which can also replace an existing release;
+- a manual dispatch, which can also replace the files of an existing release in
+  place;
 - a rerun of an earlier run, which uses the workflow file from that run.
 
 The switch is the workflow's enabled state on GitHub, a repository setting:
