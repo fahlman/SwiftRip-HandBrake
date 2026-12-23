@@ -64,7 +64,7 @@ jobs:
       should_build: ${{ steps.resolve.outputs.should_build }}
     steps:
       - name: Checkout fork metadata
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -161,7 +161,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout fork
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -238,13 +238,13 @@ jobs:
           - arm64
     steps:
       - name: Checkout SwiftRip source tag
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.discover.outputs.swiftrip_tag }}
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13.7"
 
@@ -265,7 +265,7 @@ jobs:
 
       - name: Toolchain cache
         id: mac-toolchain
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/mac-toolchain
           key: ${{ runner.os }}-${{ runner.arch }}-xcode-${{ env.XCODE_BUILD }}-toolchain-${{ hashFiles('scripts/mac-toolchain-build') }}
@@ -373,7 +373,7 @@ jobs:
       contents: write
     steps:
       - name: Download artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           path: release-assets
           merge-multiple: true
