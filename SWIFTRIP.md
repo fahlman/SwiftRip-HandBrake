@@ -28,10 +28,10 @@ automatically. `REPO_AGENTS.md` records the switch.
 
 To ship a candidate in SwiftRip, update `SwiftRip-Tools` deliberately:
 
-- `HANDBRAKE_VERSION`
-- `HANDBRAKE_SWIFTRIP_TAG`
-- `HANDBRAKE_SWIFTRIP_COMMIT`
-- artifact checksums, if publishing new SwiftRip-Tools artifacts
+- `Manifest/sources.json`: HandBrake's version and exact commit. The version gives
+  the source tag's name, `swiftrip-handbrake-<version>`.
+- `Manifest/swiftrip-tools.json`: the package's address and checksum, if publishing a
+  new SwiftRip-Tools package.
 
 That separation is intentional: this fork can prepare candidates automatically,
 but SwiftRip only consumes a version after we choose and pin it.
