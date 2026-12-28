@@ -4,6 +4,7 @@ Read the shared `AGENTS.md` first, then `REPO_AGENTS.md` on `master`, which hold
 this repository's instructions for every branch:
 
 ```sh
+git fetch origin master
 git show origin/master:REPO_AGENTS.md
 ```
 
@@ -18,8 +19,8 @@ pins this line, and SwiftRip bundles the HandBrakeCLI built from it.
 
 See `master`. Upstream HandBrake's `.github/workflows/mac.yml` describes the
 upstream macOS toolchain and build sequence; the `swiftrip-<version>` branches do
-not carry it. Its full application build is different from the HandBrakeCLI-only
-build in SwiftRip-Tools' `Scripts/build-handbrakecli.zsh`.
+not carry it. Its full application build is different from SwiftRip-Tools'
+HandBrakeCLI-only build, which the notes on `master` describe.
 
 ## Commands
 
