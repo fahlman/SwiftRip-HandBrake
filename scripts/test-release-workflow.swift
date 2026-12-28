@@ -357,7 +357,8 @@ final class Tests {
     // MARK: Build HandBrakeCLI
 
     private func build(
-        library: String = "/usr/lib/libz.1.dylib", minimum: String? = nil, paths: [String]? = nil
+        script: String? = nil, library: String = "/usr/lib/libz.1.dylib", minimum: String? = nil,
+        paths: [String]? = nil
     ) throws -> Run {
         let folder = try makeFolder()
         let settings = workflow.settings
@@ -365,13 +366,17 @@ final class Tests {
         try #"""
         #!/bin/bash
         echo "$*" > configure-arguments
-        while [[ "$1" != --build ]]; do shift; done
+        while (($#)) && [[ "$1" != --build ]]; do shift; done
+        if [[ "${2:-}" != [!-]* ]]; then
+          echo "configure was not given a build folder" >&2
+          exit 1
+        fi
         mkdir -p "$2"
         echo "$PATHS" > "$2/HandBrakeCLI"
         """#.write(to: configure, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: configure.path)
         return try run(
-            workflow.script("Build HandBrakeCLI"), in: folder,
+            script ?? workflow.script("Build HandBrakeCLI"), in: folder,
             environment: [
                 "PATHS": (paths ?? [settings["SWIFTRIP_LIBDVDCSS_PATH"] ?? ""])
                     .joined(separator: "\n"),
@@ -403,6 +408,15 @@ final class Tests {
 
         func expectNoPackage(_ name: String, _ run: Run) {
             expect("\(name) is refused", !run.succeeded && run.file("\(archive).sha256").isEmpty, run.output)
+        }
+        // The configure stand-in looks for its build folder, and must not look forever.
+        let script = try workflow.script("Build HandBrakeCLI")
+        for (name, changed) in [("no --build", ""), ("no folder after --build", "--build")] {
+            let refused = try build(script: script.replacing(#"--build "$build_dir""#, with: changed))
+            expect(
+                "a build with \(name) stops at configure",
+                !refused.succeeded && refused.output.contains("configure was not given a build folder"),
+                refused.output)
         }
         for library in [
             "/opt/homebrew/lib/libx.dylib", "/opt/local/lib/libx.dylib", "/usr/local/lib/libx.dylib",
