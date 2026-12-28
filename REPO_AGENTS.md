@@ -88,8 +88,14 @@ publishes its releases in its own repository (fahlman/SwiftRip-Tools#22).
 
 GitHub runs no checks on pull requests here and requires none. The release
 workflow is the only workflow, and it publishes when it builds, so dispatching it
-is release work, not a test. This fork has no test command of its own. Do not
-invent a SwiftPM or app-project test gate for it.
+is release work, not a test. Do not invent a SwiftPM or app-project test gate for
+this fork. It has one test of its own, which publishes nothing. It checks the syntax
+of every script in that workflow, and runs the five that make decisions against
+local stand-ins:
+
+```sh
+swift -swift-version 6 scripts/test-release-workflow.swift
+```
 
 The **whitespace check** below is `git diff --check <base>...<head>` over the pull
 request's committed range. Without a range it compares only uncommitted edits, so
@@ -99,22 +105,28 @@ on a clean checkout it checks nothing. Record the range with the result.
 | --- | --- |
 | Guide files, `SWIFTRIP.md` | The whitespace check. Compare each changed fact with the file, setting, or run it describes. |
 | `.github/dependabot.yml` | The same. Only its label is in use while version updates are off; see Publishing. |
-| `.github/workflows/swiftrip-release.yml` | The whitespace check, parse the file as YAML, and `bash -n` each changed script. Run changed script logic against stand-ins for `gh`, the remote, and the build tools, never the real ones. None of this proves a whole run, so say on the pull request what stays unproven. |
+| `.github/workflows/swiftrip-release.yml` | The whitespace check, parse the file as YAML, and run the test above, with a case added for new behavior. None of this proves a whole run, so say on the pull request what stays unproven. |
+| `scripts/test-release-workflow.swift` | The whitespace check and the test itself. |
 | An action's version in that workflow | Read the action's release notes for changes to the inputs used here and to the runner it needs. |
-| Source on a `swiftrip-<version>` branch, including the libdvdcss patch | One HandBrakeCLI build of that commit with SwiftRip-Tools' `Scripts/build-handbrakecli.zsh`, set up as below. The script itself checks the libdvdcss path and the linked libraries. |
-| A new upstream version | Compare the fork's tag with the upstream tag: only the libdvdcss patch, the removed workflows, and any guide files may differ. Then the same one build. |
+| Source on a `swiftrip-<version>` branch, including the libdvdcss patch | One HandBrakeCLI build of that commit; see below for what SwiftRip-Tools can build. Its build checks the libdvdcss path in the source first, and its verifier checks that path and the linked libraries in the finished tool. |
+| A new upstream version | Compare the fork's tag with the upstream tag: only the libdvdcss patch, the removed workflows, and any guide files may differ. Then one `Prepare Tool Update` build of that version, as below. |
 
-To build a commit SwiftRip-Tools does not pin, set these for its script:
+SwiftRip-Tools builds HandBrakeCLI with its `swiftrip-tools` command, which replaced
+its HandBrake build script on 2026-12-23. Run these from that repository, after
+reading its `REPO_AGENTS.md`. They are as its `main` had them on 2026-12-28
+(`d5edb9b75`):
 
-- `SWIFTRIP_HANDBRAKE_SWIFTRIP_TAG`: the pushed branch or tag that holds the
-  commit. The script clones this name, so a commit alone would leave the pinned
-  tag selected. A branch is enough; do not make a tag for a check.
-- `SWIFTRIP_HANDBRAKE_SWIFTRIP_COMMIT`: that branch's or tag's exact full commit.
-  The script stops if the clone is at any other commit.
-- `SWIFTRIP_HANDBRAKE_VERSION`: only for a HandBrake version other than the pinned
-  one.
-- `SWIFTRIP_BUILD_TOOL_PATH`: only for build tools in a folder of their own; see
-  "Where the tools are" below.
+- **The pinned commit:** `swift run --package-path Scripts swiftrip-tools build`. It
+  builds HandBrakeCLI and libdvdcss from the commits in `Manifest/sources.json`, then
+  verifies both. This Mac lacks the build tools for it; see "Where the tools are" below.
+- **A version with a source tag here, pinned or not:**
+  `gh workflow run prepare-tool-update.yml --ref main -f handbrake_version=<version>`.
+  On GitHub's runner, it builds the commit that `swiftrip-handbrake-<version>` names,
+  verifies and packages it, and publishes nothing.
+- **A commit that no source tag names,** such as a new one on a `swiftrip-<version>`
+  branch: neither command can build it. The old script had settings for this, and the
+  command has none. Published source tags do not move, so agree with SwiftRip-Tools on
+  a way to build the commit before changing the source.
 
 SwiftRip's bundled tool is Apple silicon only: Intel was retired for the SwiftRip
 family on 2026-09-26. The release workflow builds only `arm64` and refuses to
@@ -125,7 +137,9 @@ configuration as it is.
 
 Configuration inspected on 2026-12-21; this is an upstream C/C++/Objective-C
 build with its existing support tools, not a Swift package. Swift compiler and
-Swift language-mode requirements do not apply.
+Swift language-mode requirements do not apply to it. The fork's one Swift file,
+`scripts/test-release-workflow.swift`, runs with the selected Xcode's compiler
+(Apple Swift 6.4.4 on 2026-12-21) in the Swift 6 language mode.
 
 - Selected local tools, observed 2026-12-21: Xcode 27.3 (`27C47`), Apple Clang
   21.0.0 (`clang-2100.5.3.3`), macOS SDK 27.3. These are not upstream pins.
@@ -139,9 +153,9 @@ Swift language-mode requirements do not apply.
 - Deployment settings vary by build path: `macosx/HandBrake.xcodeproj/project.pbxproj`
   contains macOS 10.13 settings; `macosx/xcconfig/base/os.osx1013.xcconfig`
   specifies 10.13.4. Check the chosen target/configuration before claiming a minimum.
-- SwiftRip's CLI build uses `Scripts/build-handbrakecli.zsh` in the
-  SwiftRip-Tools repository with `--disable-xcode`; that script sets the macOS
-  27.0 minimum explicitly (fahlman/SwiftRip-Tools#10).
+- SwiftRip's CLI build is SwiftRip-Tools' `swiftrip-tools build`, which uses
+  `--disable-xcode` and sets the macOS 27.0 minimum explicitly. That minimum is
+  `minimumMacOS` in its `Scripts/Sources/ToolScripts/Settings.swift`.
 
 Where the tools are, and how to recover them:
 
@@ -160,11 +174,10 @@ Where the tools are, and how to recover them:
 - HandBrake's other build tools (Autoconf, Automake, CMake, Meson, NASM, Ninja,
   pkg-config): not installed on this Mac on 2026-12-21. With Python 3 and
   setuptools working, `scripts/mac-toolchain-build <folder>` downloads and builds
-  them into that folder; put its `bin` on `PATH`. SwiftRip-Tools' build script
-  sets its own `PATH`, so give it the folder as
-  `SWIFTRIP_BUILD_TOOL_PATH=<folder>/bin:/usr/bin:/bin:/usr/sbin:/sbin`, which
-  replaces the script's whole search path. None of this has been tried on this
-  Mac.
+  them into that folder; put its `bin` on `PATH`. That has not been tried on this
+  Mac. SwiftRip-Tools' HandBrake build does not use such a folder: it looks only in
+  Homebrew's, MacPorts' and the system's own folders. Build on GitHub's runner
+  instead, which installs the tools with Homebrew.
 - Cargo and cargo-c: not installed. `configure` needs them only for libdovi,
   which SwiftRip's builds disable.
 - `gh`: `/opt/local/bin/gh`, from MacPorts (`sudo port install gh`).
